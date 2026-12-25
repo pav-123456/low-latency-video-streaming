@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Laptop Sender • Low-Latency Video Streaming</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="page-wrap">
+    <header class="top-bar">
+      <div class="brand">
+        <h1>Laptop Sender</h1>
+        <p>Webcam Capture • Temporary Pairing • Local WebRTC Stream</p>
+      </div>
+      <nav class="nav-links">
+        <a class="nav-link" href="/">Hub</a>
+        <a class="nav-link active" href="/sender">Laptop Sender</a>
+        <a class="nav-link" href="/viewer">Phone Viewer</a>
+      </nav>
+    </header>
+
+    <div id="senderAlert" class="alert-banner hidden"></div>
+
+    <div class="grid-2">
+      <!-- Left column: Controls & Local Camera Preview -->
+      <section class="card">
+        <div class="controls-row" style="justify-content: space-between; margin-bottom: 12px;">
+          <h2 style="margin: 0;">Camera &amp; Stream Controls</h2>
+          <span id="senderStateBadge" class="badge badge-idle">Camera Stopped</span>
+        </div>
+
+        <div class="controls-row" style="margin-bottom: 12px;">
+          <label class="field">
+            Resolution
+            <select id="resolutionSelect">
+              <option value="640x480" selected>640 × 480 (Default Target)</option>
+              <option value="1280x720">1280 × 720 (Optional 720p)</option>
+            </select>
+          </label>
+          <label class="field">
+            Target FPS
+            <select id="fpsSelect">
+              <option value="30" selected>30 fps (Low Latency)</option>
+              <option value="20">20 fps</option>
+              <option value="15">15 fps (Minimum Target)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="controls-row" style="margin-bottom: 14px;">
+          <button id="startBtn" type="button" class="btn-start">Start Stream</button>
+          <button id="stopBtn" type="button" class="btn-stop" disabled>Stop Stream &amp; Release Camera</button>
+        </div>
+
+        <div class="video-stage">
+          <video id="localVideo" autoplay playsinline muted></video>
+          <div id="cameraPlaceholder" class="video-placeholder">
+            <strong>Webcam Off</strong>
+            <span>Click "Start Stream" to open local preview and generate a temporary pairing code.</span>
+          </div>
+        </div>
+
+        <div class="privacy-strip">
+          <span>Mic Capture: <strong>Disabled</strong></span>
+          <span>• Auto Recording: <strong>Disabled</strong></span>
+          <span>• ICE Mode: <strong>Local Wi-Fi Only</strong></span>
+        </div>
+      </section>
+
+      <!-- Right column: Pairing Code & Instructions -->
+      <section class="card">
+        <h2>Connect Your Android Phone</h2>
+
+        <div class="code-display">
+          <div>
+            <div style="font-size: 0.78rem; color: var(--text-muted); text-transform: uppercase;">Temporary Pairing Code</div>
+            <div id="pairingCodeDisplay" class="code-digits">------</div>
+          </div>
+          <button id="regenCodeBtn" type="button" class="btn-secondary" disabled>New Code</button>
+        </div>
+
+        <ol style="margin: 10px 0 14px 18px; padding: 0; color: var(--text-muted); font-size: 0.9rem;">
+          <li>Turn off internet / mobile data on both devices.</li>
+          <li>Connect laptop and phone to the same password-protected Wi-Fi hotspot (either device can host it).</li>
+          <li>Open Chrome on the Android phone and visit one of these local URLs:</li>
+        </ol>
+
+        <ul id="viewerUrlList" class="url-list">
+          <li class="url-item">Loading local Wi-Fi URLs...</li>
+        </ul>
+
+        <p style="font-size: 0.86rem; color: var(--text-muted); margin: 12px 0 6px;">
+          4. Enter the 6-digit pairing code above on the phone and tap <strong>Connect</strong>. Only one phone viewer can connect at a time.
+        </p>
+
+        <hr style="border: none; border-top: 1px solid var(--border); margin: 14px 0;">
+
+        <h2 style="margin-bottom: 10px;">Live Stream &amp; Viewer Telemetry</h2>
+        <div class="grid-stats">
+          <div class="stat-box">
+            <div class="stat-label">Viewer Status</div>
+            <div id="viewerStatusVal" class="stat-value">None</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Received Res</div>
+            <div id="viewerResVal" class="stat-value">--</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Viewer FPS</div>
+            <div id="viewerFpsVal" class="stat-value">--</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Bitrate</div>
+            <div id="viewerBitrateVal" class="stat-value">--</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Max Frame Gap</div>
+            <div id="viewerGapVal" class="stat-value">--</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Rejected Logins</div>
+            <div id="rejectedVal" class="stat-value">0</div>
+          </div>
+        </div>
+
+        <div style="margin-top: 10px; font-size: 0.8rem; color: var(--text-muted); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px;">
+          <span>CSV Log File: <code id="logFileVal">Not started</code></span>
+          <span>Stability Run: <strong id="senderStabilityElapsed">00:00 / 30:00</strong></span>
+        </div>
+      </section>
+    </div>
+
+    <section class="card">
+      <h2>Event &amp; Security Log</h2>
+      <div id="senderLogFeed" class="log-feed"></div>
+    </section>
+  </div>
+
+  <script src="/sender.js"></script>
+</body>
+</html>

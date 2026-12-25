@@ -1,0 +1,21 @@
+
+{
+  "name": "low-latency-video-streaming",
+  "version": "1.0.0",
+  "description": "Local Wi-Fi webcam streaming using WebRTC",
+  "type": "module",
+  "scripts": {
+    "start": "node backend/server.js",
+    "dev": "nodemon backend/server.js",
+    "test": "node --test tests/*.test.js",
+    "analyze-delay": "node scripts/analyze-delay.js",
+    "analyze-stability": "node scripts/analyze-stability.js"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.10"
+  }
+}

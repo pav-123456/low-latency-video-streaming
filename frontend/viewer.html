@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Phone Viewer • Low-Latency Video Streaming</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="viewer-body">
+  <div class="viewer-shell">
+    <!-- Running millisecond timer strip directly above video for visible delay measurement -->
+    <div id="timerStrip" class="timer-strip">
+      <div>
+        <div class="timer-label">Live Delay Timer (Aim Webcam Here)</div>
+        <div id="timerValue" class="timer-value">000.000 s</div>
+      </div>
+      <div class="controls-row">
+        <button id="bigTimerBtn" type="button" class="btn-secondary" style="padding: 6px 10px; font-size: 0.78rem;">Big</button>
+        <button id="resetTimerBtn" type="button" class="btn-secondary" style="padding: 6px 10px; font-size: 0.78rem;">Zero</button>
+      </div>
+    </div>
+
+    <div class="viewer-main">
+      <!-- Live video area: preserves aspect ratio in portrait and landscape without stretching -->
+      <div class="viewer-video-box">
+        <video id="remoteVideo" autoplay playsinline muted></video>
+        <div id="viewerPlaceholder" class="video-placeholder">
+          <strong id="placeholderTitle">Disconnected</strong>
+          <span id="placeholderSubtitle">Enter the 6-digit pairing code from the laptop and tap Connect.</span>
+        </div>
+      </div>
+
+      <!-- Controls, status indicators, and live performance metrics -->
+      <aside class="viewer-panel">
+        <div class="controls-row" style="justify-content: space-between;">
+          <span id="connStateBadge" class="badge badge-idle">Disconnected</span>
+          <div class="controls-row">
+            <span id="stabilityProgress" class="badge badge-idle" style="font-size: 0.72rem; padding: 4px 8px;">00:00 / 30:00</span>
+            <button id="toggleTimerBtn" type="button" class="btn-secondary" style="padding: 5px 9px; font-size: 0.75rem;">Hide Timer</button>
+            <button id="downloadCsvBtn" type="button" class="btn-secondary" style="padding: 5px 9px; font-size: 0.75rem;" disabled>CSV (0)</button>
+          </div>
+        </div>
+
+        <div id="viewerAlert" class="alert-banner hidden"></div>
+
+        <div class="viewer-controls">
+          <input
+            id="codeInput"
+            class="code-input"
+            type="text"
+            inputmode="numeric"
+            maxlength="6"
+            autocomplete="off"
+            placeholder="Code"
+            aria-label="Temporary pairing code"
+          >
+          <button id="connectBtn" type="button" class="btn-start">Connect</button>
+          <button id="disconnectBtn" type="button" class="btn-stop" disabled>Disconnect</button>
+          <button id="retryBtn" type="button" class="btn-warn" disabled>Retry</button>
+        </div>
+
+        <div class="viewer-metrics">
+          <div class="metric-chip">
+            <div class="k">State</div>
+            <div id="mState" class="v">Disconnected</div>
+          </div>
+          <div class="metric-chip">
+            <div class="k">Resolution</div>
+            <div id="mRes" class="v">0 × 0</div>
+          </div>
+          <div class="metric-chip">
+            <div class="k">Frame Rate</div>
+            <div id="mFps" class="v">0.0 fps</div>
+          </div>
+          <div class="metric-chip">
+            <div class="k">Bitrate</div>
+            <div id="mBitrate" class="v">0 kbps</div>
+          </div>
+          <div class="metric-chip">
+            <div class="k">Max Gap</div>
+            <div id="mMaxGap" class="v">0 ms</div>
+          </div>
+          <div class="metric-chip">
+            <div class="k">1st Frame</div>
+            <div id="mFirstFrame" class="v">--</div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script src="/viewer.js"></script>
+</body>
+</html>

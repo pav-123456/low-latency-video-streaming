@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Low-Latency Local Video Streaming</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="page-wrap">
+    <header class="top-bar">
+      <div class="brand">
+        <h1>Low-Latency Live Video Streaming</h1>
+        <p>Local Wi-Fi WebRTC Prototype • 100% Offline Ready</p>
+      </div>
+      <nav class="nav-links">
+        <a class="nav-link active" href="/">Hub</a>
+        <a class="nav-link" href="/sender">Laptop Sender</a>
+        <a class="nav-link" href="/viewer">Phone Viewer</a>
+      </nav>
+    </header>
+
+    <div class="grid-2">
+      <section class="card">
+        <h2>1. Choose Device Role</h2>
+        <p style="color: var(--text-muted); margin-top: 0;">
+          Open <strong>Laptop Sender</strong> on the computer with the webcam, and open <strong>Phone Viewer</strong> on the Android phone over the same local Wi-Fi hotspot.
+        </p>
+        <div class="controls-row" style="margin-top: 14px;">
+          <a href="/sender"><button type="button" class="btn-start">Open Laptop Sender</button></a>
+          <a href="/viewer"><button type="button">Open Phone Viewer</button></a>
+        </div>
+        <div class="privacy-strip">
+          <span>WebRTC Direct LAN</span>
+          <span>• No Internet / No STUN</span>
+          <span>• Mic Disabled</span>
+          <span>• Single Viewer + Pairing Code</span>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>2. Server &amp; Local Wi-Fi URLs</h2>
+        <div class="controls-row" style="margin-bottom: 10px;">
+          <span id="healthBadge" class="badge badge-idle">Checking server...</span>
+          <button type="button" class="btn-secondary" onclick="refreshAll()">Refresh</button>
+        </div>
+        <div style="font-size: 0.86rem; color: var(--text-muted);">
+          Type one of these URLs into Chrome on the Android phone:
+        </div>
+        <ul id="networkUrls" class="url-list">
+          <li class="url-item">Detecting local network interfaces...</li>
+        </ul>
+      </section>
+    </div>
+
+    <div class="grid-2">
+      <section class="card">
+        <h2>3. Recorded Stability Logs (<code>logs/</code>)</h2>
+        <p style="font-size: 0.86rem; color: var(--text-muted); margin-top: 0;">
+          1-second CSV performance logs (time, resolution, FPS, bitrate, connection state, frame gap) are saved automatically during active viewer sessions.
+        </p>
+        <div id="logsContainer">Loading logs...</div>
+        <div id="logSummaryOutput" style="margin-top: 12px; font-size: 0.9rem;"></div>
+      </section>
+
+      <section class="card">
+        <h2>4. 30-Sample Visible Delay Calculator</h2>
+        <p style="font-size: 0.86rem; color: var(--text-muted); margin-top: 0;">
+          Paste 30 delay values in ms (e.g. <code>240, 210, ...</code>) or <code>live - delayed</code> pairs (e.g. <code>42.650 - 42.410</code>) one per line or comma-separated.
+        </p>
+        <textarea id="delayInput" rows="5" style="width: 100%; resize: vertical;" placeholder="Example:&#10;42.650 - 42.410&#10;47.820 - 47.590&#10;or paste 30 millisecond numbers..."></textarea>
+        <div class="controls-row" style="margin-top: 10px;">
+          <button type="button" onclick="calculateDelayReport(false)">Compute Stats</button>
+          <button type="button" class="btn-secondary" onclick="calculateDelayReport(true)">Compute &amp; Save JSON Report</button>
+        </div>
+        <div id="delayReportOutput" style="margin-top: 12px; font-size: 0.9rem;"></div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    async function checkHealth() {
+      const badge = document.getElementById("healthBadge");
+      try {
+        const res = await fetch("/api/health");
+        const data = await res.json();
+        if (data.success) {
+          const s = data.status || {};
+          const detail = s.senderActive
+            ? (s.viewerConnected ? "Sender Active + Viewer Connected" : "Sender Active (Waiting for Viewer)")
+            : "Server Online (Idle)";
+          badge.textContent = detail;
+          badge.className = "badge badge-ok";
+        } else {
+          badge.textContent = "Server Error";
+          badge.className = "badge badge-err";
+        }
+      } catch {
+        badge.textContent = "Server Offline";
+        badge.className = "badge badge-err";
+      }
+    }
+
+    async function loadNetworkInfo() {
+      const list = document.getElementById("networkUrls");
+      try {
+        const res = await fetch("/api/network-info");
+        const data = await res.json();
+        if (!data.addresses || data.addresses.length === 0) {
+          list.innerHTML = `<li class="url-item">No external IPv4 found. Connect Wi-Fi/Hotspot and refresh.</li>`;
+          return;
+        }
+        list.innerHTML = data.addresses.map((item) => `
+          <li class="url-item">
+            <span><strong>${escapeHtml(item.interfaceName)}</strong>: ${escapeHtml(item.viewerUrl)}</span>
+            <button type="button" class="btn-secondary" style="padding: 4px 10px; font-size: 0.78rem;" onclick="copyText('${escapeHtml(item.viewerUrl)}')">Copy</button>
+          </li>
+        `).join("");
+      } catch {
+        list.innerHTML = `<li class="url-item">Failed to query network interfaces.</li>`;
+      }
+    }
+
+    async function loadLogs() {
+      const box = document.getElementById("logsContainer");
+      try {
+        const res = await fetch("/api/logs");
+        const data = await res.json();
+        if (!data.logs || data.logs.length === 0) {
+          box.innerHTML = `<p style="color: var(--text-muted); font-size: 0.86rem;">No log files recorded yet.</p>`;
+          return;
+        }
+        box.innerHTML = `
+          <table class="data-table">
+            <thead>
+              <tr><th>File</th><th>Size</th><th>Action</th></tr>
+            </thead>
+            <tbody>
+              ${data.logs.slice(0, 10).map((f) => `
+                <tr>
+                  <td><code>${escapeHtml(f.name)}</code></td>
+                  <td>${(f.sizeBytes / 1024).toFixed(1)} KB</td>
+                  <td style="white-space: nowrap;">
+                    ${f.name.endsWith(".csv") ? `<button type="button" class="btn-secondary" style="padding: 4px 8px; font-size: 0.76rem; margin-right: 6px;" onclick="analyzeLog('${escapeHtml(f.name)}')">Analyze</button>` : ""}
+                    <a href="/api/logs/${encodeURIComponent(f.name)}" download>Download</a>
+                  </td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        `;
+      } catch {
+        box.innerHTML = `<p style="color: var(--red);">Unable to load logs.</p>`;
+      }
+    }
+
+    async function analyzeLog(fileName) {
+      const out = document.getElementById("logSummaryOutput");
+      try {
+        const res = await fetch(`/api/logs/${encodeURIComponent(fileName)}/summary`);
+        const s = await res.json();
+        if (!res.ok) {
+          out.innerHTML = `<div class="alert-banner alert-err">${escapeHtml(s.error || "Unable to analyze log")}</div>`;
+          return;
+        }
+        out.innerHTML = `
+          <div style="margin-bottom: 6px; font-size: 0.82rem; color: var(--text-muted);">Summary for <code>${escapeHtml(s.fileName)}</code></div>
+          <div class="grid-stats">
+            <div class="stat-box"><div class="stat-label">Duration (&ge;30:00)</div><div class="stat-value" style="color:${s.targets.durationPassed ? "var(--green)" : "var(--amber)"}">${escapeHtml(s.durationFormatted)} (${s.samples}s)</div></div>
+            <div class="stat-box"><div class="stat-label">Avg FPS (&ge;15)</div><div class="stat-value" style="color:${s.targets.fpsPassed ? "var(--green)" : "var(--red)"}">${s.avgFps} fps</div></div>
+            <div class="stat-box"><div class="stat-label">Avg Bitrate</div><div class="stat-value">${s.avgBitrateKbps} kbps</div></div>
+            <div class="stat-box"><div class="stat-label">Longest Gap (&lt;2000ms)</div><div class="stat-value" style="color:${s.longestFrameGapMs < 2000 ? "var(--green)" : "var(--red)"}">${s.longestFrameGapMs} ms</div></div>
+            <div class="stat-box"><div class="stat-label">Stalls/Drops</div><div class="stat-value">${s.stallsOver2s} / ${s.staleOrDisconnectCount}</div></div>
+            <div class="stat-box"><div class="stat-label">Stability</div><div class="stat-value" style="color:${s.targets.stabilityPassed ? "var(--green)" : "var(--amber)"}">${s.targets.stabilityPassed ? "PASS" : "INCOMPLETE"}</div></div>
+          </div>
+        `;
+      } catch {
+        out.innerHTML = `<div class="alert-banner alert-err">Failed to analyze log file.</div>`;
+      }
+    }
+
+    function parseRawDelayTokens(raw) {
+      const tokens = raw.split(/[\n,;]+/).map((t) => t.trim()).filter(Boolean);
+      return tokens.map((token) => {
+        const diffMatch = token.match(/^([0-9]+(?:\.[0-9]+)?)\s*-\s*([0-9]+(?:\.[0-9]+)?)$/);
+        if (diffMatch) {
+          const a = Number(diffMatch[1]);
+          const b = Number(diffMatch[2]);
+          // If values look like seconds (e.g. 42.650 - 42.410), convert to ms
+          if (a < 3600 && b < 3600 && (token.includes("."))) {
+            return { liveSec: a, delayedSec: b };
+          }
+          return { liveMs: a, delayedMs: b };
+        }
+        const num = Number(token.replace(/ms$/i, "").trim());
+        if (!Number.isFinite(num)) {
+          throw new Error(`Cannot parse token: "${token}"`);
+        }
+        return num;
+      });
+    }
+
+    async function calculateDelayReport(save) {
+      const out = document.getElementById("delayReportOutput");
+      try {
+        const readings = parseRawDelayTokens(document.getElementById("delayInput").value);
+        const res = await fetch("/api/delay-report", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ readings, save })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          out.innerHTML = `<div class="alert-banner alert-err">${escapeHtml(data.error || "Invalid input")}</div>`;
+          return;
+        }
+        const t = data.targets;
+        out.innerHTML = `
+          <div class="grid-stats">
+            <div class="stat-box"><div class="stat-label">Samples</div><div class="stat-value">${data.sampleCount}</div></div>
+            <div class="stat-box"><div class="stat-label">Median (Target &le; 300)</div><div class="stat-value" style="color:${t.medianPassed ? "var(--green)" : "var(--red)"}">${data.medianMs} ms</div></div>
+            <div class="stat-box"><div class="stat-label">95th Pct (Target &le; 500)</div><div class="stat-value" style="color:${t.p95Passed ? "var(--green)" : "var(--red)"}">${data.p95Ms} ms</div></div>
+            <div class="stat-box"><div class="stat-label">Max</div><div class="stat-value">${data.maxMs} ms</div></div>
+          </div>
+          ${data.savedFileName ? `<p style="color: var(--green); margin-top: 8px;">Saved report to <code>logs/${escapeHtml(data.savedFileName)}</code></p>` : ""}
+        `;
+        if (save) loadLogs();
+      } catch (err) {
+        out.innerHTML = `<div class="alert-banner alert-err">${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    function copyText(text) {
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(text).catch(() => {});
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function refreshAll() {
+      checkHealth();
+      loadNetworkInfo();
+      loadLogs();
+    }
+
+    refreshAll();
+  </script>
+</body>
+</html>
