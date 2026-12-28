@@ -141,23 +141,27 @@
           return;
         }
         box.innerHTML = `
-          <table class="data-table">
-            <thead>
-              <tr><th>File</th><th>Size</th><th>Action</th></tr>
-            </thead>
-            <tbody>
-              ${data.logs.slice(0, 10).map((f) => `
-                <tr>
-                  <td><code>${escapeHtml(f.name)}</code></td>
-                  <td>${(f.sizeBytes / 1024).toFixed(1)} KB</td>
-                  <td style="white-space: nowrap;">
-                    ${f.name.endsWith(".csv") ? `<button type="button" class="btn-secondary" style="padding: 4px 8px; font-size: 0.76rem; margin-right: 6px;" onclick="analyzeLog('${escapeHtml(f.name)}')">Analyze</button>` : ""}
-                    <a href="/api/logs/${encodeURIComponent(f.name)}" download>Download</a>
-                  </td>
-                </tr>
-              `).join("")}
-            </tbody>
-          </table>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr><th>File</th><th>Size</th><th>Action</th></tr>
+              </thead>
+              <tbody>
+                ${data.logs.slice(0, 10).map((f) => `
+                  <tr>
+                    <td><code>${escapeHtml(f.name)}</code></td>
+                    <td style="white-space: nowrap;">${(f.sizeBytes / 1024).toFixed(1)} KB</td>
+                    <td>
+                      <div class="action-cell">
+                        ${f.name.endsWith(".csv") ? `<button type="button" class="btn-secondary" style="padding: 4px 8px; font-size: 0.76rem;" onclick="analyzeLog('${escapeHtml(f.name)}')">Analyze</button>` : ""}
+                        <a href="/api/logs/${encodeURIComponent(f.name)}" download>Download</a>
+                      </div>
+                    </td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
         `;
       } catch {
         box.innerHTML = `<p style="color: var(--red);">Unable to load logs.</p>`;
