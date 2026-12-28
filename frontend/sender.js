@@ -65,6 +65,27 @@ function escapeHtml(str) {
 }
 
 async function loadNetworkUrls() {
+  if (location.protocol === "https:") {
+    const publicUrl = `${location.origin}/viewer`;
+    viewerUrlList.innerHTML = `
+      <li class="url-item">
+        <span><strong>HTTPS Viewer</strong>: ${escapeHtml(publicUrl)}</span>
+        <button type="button" class="btn-secondary" style="padding: 4px 10px; font-size: 0.78rem;" data-copy="${escapeHtml(publicUrl)}">Copy</button>
+      </li>
+    `;
+    viewerUrlList.querySelectorAll("button[data-copy]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const url = btn.getAttribute("data-copy");
+        if (navigator.clipboard && url) {
+          navigator.clipboard.writeText(url).then(() => {
+            btn.textContent = "Copied";
+            setTimeout(() => { btn.textContent = "Copy"; }, 1200);
+          }).catch(() => {});
+        }
+      });
+    });
+    return;
+  }
   try {
     const res = await fetch("/api/network-info");
     const data = await res.json();

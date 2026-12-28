@@ -5,6 +5,7 @@ import { fileURLToPath } from "url";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const LOGS_DIR = path.resolve(__dirname, "../logs");
+const EVIDENCE_DIR = path.resolve(__dirname, "../docs/evidence");
 
 const CSV_HEADER = [
   "timestamp",
@@ -153,30 +154,44 @@ export class SessionLogger {
   }
 }
 
-export function listLogFiles() {
-  ensureLogsDir();
-  return fs.readdirSync(LOGS_DIR)
+function readLogsFromDir(dirPath, source) {
+  if (!fs.existsSync(dirPath)) return [];
+  return fs.readdirSync(dirPath)
     .filter((name) => name.endsWith(".csv") || name.endsWith(".json"))
     .map((name) => {
-      const fullPath = path.join(LOGS_DIR, name);
+      const fullPath = path.join(dirPath, name);
       const stat = fs.statSync(fullPath);
       return {
         name,
+        source,
         sizeBytes: stat.size,
         modifiedAt: stat.mtime.toISOString()
       };
-    })
-    .sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt));
+    });
+}
+
+export function listLogFiles() {
+  ensureLogsDir();
+  const seen = new Set();
+  const combined = [];
+  for (const item of [...readLogsFromDir(LOGS_DIR, "logs"), ...readLogsFromDir(EVIDENCE_DIR, "evidence")]) {
+    if (seen.has(item.name)) continue;
+    seen.add(item.name);
+    combined.push(item);
+  }
+  return combined.sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt));
 }
 
 export function resolveLogFile(fileName) {
   ensureLogsDir();
   const safeName = path.basename(fileName);
-  const fullPath = path.join(LOGS_DIR, safeName);
-  if (!fullPath.startsWith(LOGS_DIR) || !fs.existsSync(fullPath)) {
-    return null;
+  for (const dirPath of [LOGS_DIR, EVIDENCE_DIR]) {
+    const fullPath = path.join(dirPath, safeName);
+    if (fullPath.startsWith(dirPath) && fs.existsSync(fullPath)) {
+      return fullPath;
+    }
   }
-  return fullPath;
+  return null;
 }
 
 /**

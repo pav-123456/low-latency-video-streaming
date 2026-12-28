@@ -103,6 +103,16 @@
 
     async function loadNetworkInfo() {
       const list = document.getElementById("networkUrls");
+      if (location.protocol === "https:") {
+        const publicUrl = `${location.origin}/viewer`;
+        list.innerHTML = `
+          <li class="url-item">
+            <span><strong>HTTPS Viewer</strong>: ${escapeHtml(publicUrl)}</span>
+            <button type="button" class="btn-secondary" style="padding: 4px 10px; font-size: 0.78rem;" onclick="copyText('${escapeHtml(publicUrl)}')">Copy</button>
+          </li>
+        `;
+        return;
+      }
       try {
         const res = await fetch("/api/network-info");
         const data = await res.json();
